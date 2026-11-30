@@ -18,6 +18,18 @@ import co.edu.ufps.desafiosports.data.remote.api.AuthApi
 import co.edu.ufps.desafiosports.data.remote.api.CreadorApi
 import co.edu.ufps.desafiosports.data.repository.ArbitrajeRepositoryImpl
 import co.edu.ufps.desafiosports.data.repository.CreadorRepositoryImpl
+import co.edu.ufps.desafiosports.data.repository.ComprobantesRepositoryImpl
+import co.edu.ufps.desafiosports.data.remote.api.ComprobantesApi
+import co.edu.ufps.desafiosports.data.remote.red.ArchivosFirmados
+import co.edu.ufps.desafiosports.domain.repository.ComprobantesRepository
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.AprobarComprobanteUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.GuardarDatosDePagoUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.ObtenerDatosDePagoUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.ObtenerFotoDeComprobanteUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.ObtenerPagoDeInscripcionUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.RechazarComprobanteUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.SubirComprobanteUseCase
+import java.util.concurrent.TimeUnit
 import co.edu.ufps.desafiosports.domain.repository.CreadorRepository
 import co.edu.ufps.desafiosports.domain.use_case.competicion.AprobarInscripcionUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.CrearTorneoUseCase
@@ -205,6 +217,29 @@ class AppContainer(val configuracion: Configuracion) {
     val obtenerMisEquipos by lazy { ObtenerMisEquiposUseCase(misEquiposRepository) }
     val obtenerMiPerfil by lazy { ObtenerMiPerfilUseCase(perfilRepository) }
     val obtenerMisMultas by lazy { ObtenerMisMultasUseCase(multasRepository) }
+
+    // Comprobante de pago de la inscripción (MOV-0017). La foto va directo a Supabase Storage con la
+    // URL que firma el backend, por un cliente sin el token de la sesión.
+    private val comprobantesApi: ComprobantesApi by lazy { retrofit.create() }
+    private val archivosFirmados: ArchivosFirmados by lazy {
+        ArchivosFirmados(
+            OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .writeTimeout(60, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .build(),
+        )
+    }
+    val comprobantesRepository: ComprobantesRepository by lazy {
+        ComprobantesRepositoryImpl(comprobantesApi, archivosFirmados, erroresHttp)
+    }
+    val obtenerPagoDeInscripcion by lazy { ObtenerPagoDeInscripcionUseCase(comprobantesRepository) }
+    val subirComprobante by lazy { SubirComprobanteUseCase(comprobantesRepository) }
+    val obtenerFotoDeComprobante by lazy { ObtenerFotoDeComprobanteUseCase(comprobantesRepository) }
+    val aprobarComprobante by lazy { AprobarComprobanteUseCase(comprobantesRepository) }
+    val rechazarComprobante by lazy { RechazarComprobanteUseCase(comprobantesRepository) }
+    val obtenerDatosDePago by lazy { ObtenerDatosDePagoUseCase(comprobantesRepository) }
+    val guardarDatosDePago by lazy { GuardarDatosDePagoUseCase(comprobantesRepository) }
 
     // Gestión del torneo: árbitros, partidos e invitaciones (MOV-0011)
     val gestionTorneoRepository: GestionTorneoRepository by lazy { GestionTorneoRepositoryImpl(gestionTorneoApi, erroresHttp) }

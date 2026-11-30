@@ -50,6 +50,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.ufps.desafiosports.R
+import co.edu.ufps.desafiosports.domain.model.EstadoComprobante
 import co.edu.ufps.desafiosports.domain.model.EstadoInscripcion
 import co.edu.ufps.desafiosports.domain.model.Inscripcion
 import co.edu.ufps.desafiosports.domain.model.InscripcionesDeTorneo
@@ -87,8 +88,28 @@ fun InscripcionesScreen(
         onCancelarRechazo = viewModel::cancelarRechazo,
         onConfirmarRechazo = viewModel::confirmarRechazo,
         onAvisoMostrado = viewModel::onAvisoMostrado,
+        comprobante = AccionesComprobante(
+            onVer = viewModel::verComprobante,
+            onReintentar = viewModel::reintentarFoto,
+            onCerrar = viewModel::cerrarVisor,
+            onAprobar = viewModel::aprobarPago,
+            onPedirRechazo = viewModel::pedirRechazoFoto,
+            onCancelarRechazo = viewModel::cancelarRechazoFoto,
+            onConfirmarRechazo = viewModel::confirmarRechazoFoto,
+        ),
     )
 }
+
+/** Lo que se hace con el comprobante de una inscripción (MOV-0017). */
+data class AccionesComprobante(
+    val onVer: (Inscripcion) -> Unit = {},
+    val onReintentar: () -> Unit = {},
+    val onCerrar: () -> Unit = {},
+    val onAprobar: () -> Unit = {},
+    val onPedirRechazo: () -> Unit = {},
+    val onCancelarRechazo: () -> Unit = {},
+    val onConfirmarRechazo: () -> Unit = {},
+)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -105,11 +126,14 @@ fun InscripcionesContenido(
     onConfirmarRechazo: () -> Unit,
     onAvisoMostrado: () -> Unit,
     modifier: Modifier = Modifier,
+    comprobante: AccionesComprobante = AccionesComprobante(),
 ) {
     val avisos = remember { SnackbarHostState() }
     val textoAviso = when (val aviso = state.aviso) {
         is AvisoInscripciones.Aprobada -> stringResource(R.string.inscripciones_aviso_aprobada, aviso.equipo)
         is AvisoInscripciones.Rechazada -> stringResource(R.string.inscripciones_aviso_rechazada, aviso.equipo)
+        is AvisoInscripciones.PagoAprobado -> stringResource(R.string.comprobante_aviso_aprobado, aviso.equipo)
+        is AvisoInscripciones.FotoRechazada -> stringResource(R.string.comprobante_aviso_rechazado, aviso.equipo)
         AvisoInscripciones.SinActualizar -> stringResource(R.string.inscripciones_aviso_sin_actualizar)
         is AvisoInscripciones.Fallo -> aviso.mensaje
         null -> null
@@ -194,7 +218,10 @@ fun InscripcionesContenido(
                             .testTag("inscripciones_lista"),
                     ) {
                         bloque(R.string.inscripciones_por_aprobar, inscripciones.porAprobar) { inscripcion ->
-                            FilaPorAprobar(inscripcion, hoy, ocupada = state.enAccion == inscripcion.id, habilitada = state.enAccion == null, onAprobar, onPedirRechazo)
+                            FilaPorAprobar(
+                                inscripcion, hoy, ocupada = state.enAccion == inscripcion.id, habilitada = state.enAccion == null,
+                                onAprobar, onPedirRechazo, onVerComprobante = comprobante.onVer,
+                            )
                         }
                         bloque(R.string.inscripciones_aprobadas, inscripciones.aprobadas) { inscripcion ->
                             Fila(
@@ -225,6 +252,22 @@ fun InscripcionesContenido(
                 }
             }
         }
+    }
+
+    state.visor?.let { visor ->
+        VisorDeComprobante(
+            visor = visor,
+            hoy = hoy,
+            motivo = state.motivo,
+            errorMotivo = state.errorMotivo,
+            onCerrar = comprobante.onCerrar,
+            onReintentar = comprobante.onReintentar,
+            onAprobar = comprobante.onAprobar,
+            onPedirRechazo = comprobante.onPedirRechazo,
+            onMotivo = onMotivo,
+            onCancelarRechazo = comprobante.onCancelarRechazo,
+            onConfirmarRechazo = comprobante.onConfirmarRechazo,
+        )
     }
 
     state.rechazando?.let { inscripcion ->
@@ -282,6 +325,7 @@ private fun FilaPorAprobar(
     habilitada: Boolean,
     onAprobar: (Inscripcion) -> Unit,
     onPedirRechazo: (Inscripcion) -> Unit,
+    onVerComprobante: (Inscripcion) -> Unit = {},
 ) {
     val detalle = listOfNotNull(
         inscripcion.delegado?.let { stringResource(R.string.inscripciones_delegado, it) },
@@ -290,6 +334,37 @@ private fun FilaPorAprobar(
     ).joinToString(" · ")
     Column(Modifier.testTag("inscripcion_pendiente")) {
         Fila(titulo = inscripcion.equipo, detalle = detalle.ifBlank { null }, inicio = { Avatar(inicialDe(inscripcion.equipo)) })
+        // MOV-0017: cómo va la foto del pago. Sin foto se puede aprobar igual (pagó en persona).
+        val cobra = inscripcion.monto?.signum() == 1
+        val comprobante = inscripcion.comprobante
+        if (comprobante != null || cobra) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
+            ) {
+                when {
+                    comprobante == null -> ChipEstado(stringResource(R.string.comprobante_sin_foto), Modifier.testTag("inscripcion_sin_comprobante"))
+                    comprobante.porRevisar -> {
+                        ChipEstado(stringResource(R.string.comprobante_por_revisar), tono = Tono.INFO)
+                        TextButton(
+                            onClick = { onVerComprobante(inscripcion) },
+                            enabled = habilitada,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("inscripcion_ver_comprobante"),
+                        ) {
+                            Text(stringResource(R.string.comprobante_ver))
+                        }
+                    }
+                    comprobante.estado == EstadoComprobante.RECHAZADO ->
+                        ChipEstado(stringResource(R.string.comprobante_foto_rechazada), tono = Tono.ERROR)
+                    else -> Unit
+                }
+            }
+        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,

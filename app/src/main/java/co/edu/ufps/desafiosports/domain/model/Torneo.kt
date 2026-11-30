@@ -159,6 +159,8 @@ data class Inscripcion(
     val motivoRechazo: String?,
     val fecha: LocalDateTime?,
     val monto: BigDecimal?,
+    /** La foto del pago que subió el delegado; null si no ha subido ninguna (MOV-0017). */
+    val comprobante: ComprobanteDeInscripcion? = null,
 )
 
 /** Las inscripciones de un torneo repartidas como las lee el organizador. */

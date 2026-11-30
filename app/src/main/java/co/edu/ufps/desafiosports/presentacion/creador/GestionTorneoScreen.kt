@@ -45,6 +45,7 @@ fun GestionTorneoScreen(
     onInscripciones: () -> Unit,
     onArbitros: () -> Unit,
     onPartidos: () -> Unit,
+    onDatosDePago: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -75,6 +76,9 @@ fun GestionTorneoScreen(
             Puerta(R.drawable.ic_sports, R.string.gestion_arbitros, R.string.gestion_arbitros_detalle, "gestion_arbitros", onArbitros)
             Separador()
             Puerta(R.drawable.ic_event, R.string.gestion_partidos, R.string.gestion_partidos_detalle, "gestion_partidos", onPartidos)
+            Separador()
+            // MOV-0017: la cuota y a dónde se paga; el delegado lo ve antes de subir el comprobante.
+            Puerta(R.drawable.ic_tune, R.string.pago_datos_titulo, R.string.gestion_datos_pago_detalle, "gestion_datos_pago", onDatosDePago)
         }
     }
 }

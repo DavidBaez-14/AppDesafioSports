@@ -17,6 +17,9 @@ import co.edu.ufps.desafiosports.domain.model.InscripcionesDeTorneo
 import co.edu.ufps.desafiosports.domain.use_case.competicion.AprobarInscripcionUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.ObtenerInscripcionesUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.RechazarInscripcionUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.AprobarComprobanteUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.ObtenerFotoDeComprobanteUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.RechazarComprobanteUseCase
 import co.edu.ufps.desafiosports.presentacion.acceso.mensajeParaMostrar
 import co.edu.ufps.desafiosports.presentacion.comun.ErrorDePantalla
 import co.edu.ufps.desafiosports.presentacion.comun.aErrorDePantalla
@@ -27,6 +30,12 @@ import kotlinx.coroutines.launch
 sealed interface AvisoInscripciones {
     data class Aprobada(val equipo: String) : AvisoInscripciones
     data class Rechazada(val equipo: String) : AvisoInscripciones
+
+    /** MOV-0017: aprobó el pago desde el comprobante (la inscripción queda aprobada). */
+    data class PagoAprobado(val equipo: String) : AvisoInscripciones
+
+    /** MOV-0017: la foto no sirvió; el delegado puede subir otra. */
+    data class FotoRechazada(val equipo: String) : AvisoInscripciones
 
     /** Se guardó, pero la lista no se pudo volver a pedir. */
     data object SinActualizar : AvisoInscripciones
@@ -48,7 +57,22 @@ data class InscripcionesState(
     val motivo: String = "",
     val errorMotivo: String? = null,
     val aviso: AvisoInscripciones? = null,
+    /** MOV-0017: el comprobante abierto a pantalla completa. */
+    val visor: VisorComprobante? = null,
 )
+
+/** La foto del pago que se está revisando (MOV-0017). [foto] son los bytes de la imagen. */
+data class VisorComprobante(
+    val inscripcion: Inscripcion,
+    val cargando: Boolean = true,
+    val foto: FotoDelComprobante? = null,
+    val error: String? = null,
+    /** Diálogo abierto: el motivo para rechazar la foto. */
+    val rechazando: Boolean = false,
+)
+
+/** Los bytes de la foto. No es data class: dos fotos no se comparan por contenido. */
+class FotoDelComprobante(val bytes: ByteArray)
 
 /** Inscripciones de un torneo que la persona administra: aprobar y rechazar (MOV-0008). */
 class InscripcionesViewModel(
@@ -57,6 +81,9 @@ class InscripcionesViewModel(
     private val obtenerInscripcionesUseCase: ObtenerInscripcionesUseCase,
     private val aprobarInscripcionUseCase: AprobarInscripcionUseCase,
     private val rechazarInscripcionUseCase: RechazarInscripcionUseCase,
+    private val obtenerFotoUseCase: ObtenerFotoDeComprobanteUseCase,
+    private val aprobarComprobanteUseCase: AprobarComprobanteUseCase,
+    private val rechazarComprobanteUseCase: RechazarComprobanteUseCase,
 ) : ViewModel() {
 
     var state by mutableStateOf(InscripcionesState(torneo = torneoNombre))
@@ -134,6 +161,72 @@ class InscripcionesViewModel(
         accion(inscripcion, { rechazarInscripcionUseCase(torneoId, inscripcion.id, motivo) }) { AvisoInscripciones.Rechazada(inscripcion.equipo) }
     }
 
+    // ── Comprobante (MOV-0017) ──────────────────────────────────────────────
+
+    /** Abre la foto del pago a pantalla completa y la pide al backend. */
+    fun verComprobante(inscripcion: Inscripcion) {
+        if (inscripcion.comprobante == null || state.enAccion != null) return
+        state = state.copy(visor = VisorComprobante(inscripcion))
+        pedirFoto(inscripcion)
+    }
+
+    fun reintentarFoto() {
+        val visor = state.visor ?: return
+        state = state.copy(visor = visor.copy(cargando = true, error = null))
+        pedirFoto(visor.inscripcion)
+    }
+
+    private fun pedirFoto(inscripcion: Inscripcion) {
+        val comprobanteId = inscripcion.comprobante?.id ?: return
+        viewModelScope.launch {
+            val resultado = obtenerFotoUseCase(comprobanteId)
+            val visor = state.visor?.takeIf { it.inscripcion.id == inscripcion.id } ?: return@launch
+            state = state.copy(
+                visor = resultado.fold(
+                    onSuccess = { visor.copy(cargando = false, foto = FotoDelComprobante(it), error = null) },
+                    onFailure = { visor.copy(cargando = false, error = it.mensajeParaMostrar()) },
+                ),
+            )
+        }
+    }
+
+    fun cerrarVisor() {
+        state = state.copy(visor = null, motivo = "", errorMotivo = null)
+    }
+
+    /** El dinero llegó: aprueba el comprobante y con él la inscripción. */
+    fun aprobarPago() {
+        val visor = state.visor ?: return
+        val comprobanteId = visor.inscripcion.comprobante?.id ?: return
+        state = state.copy(visor = null)
+        accion(visor.inscripcion, { aprobarComprobanteUseCase(comprobanteId) }) { AvisoInscripciones.PagoAprobado(visor.inscripcion.equipo) }
+    }
+
+    fun pedirRechazoFoto() {
+        val visor = state.visor ?: return
+        state = state.copy(visor = visor.copy(rechazando = true), motivo = "", errorMotivo = null)
+    }
+
+    fun cancelarRechazoFoto() {
+        val visor = state.visor ?: return
+        state = state.copy(visor = visor.copy(rechazando = false), motivo = "", errorMotivo = null)
+    }
+
+    /** La foto no sirve: la inscripción sigue pendiente y el delegado puede subir otra. */
+    fun confirmarRechazoFoto() {
+        val visor = state.visor ?: return
+        val comprobanteId = visor.inscripcion.comprobante?.id ?: return
+        val motivo = state.motivo
+        if (motivo.trim().length < RechazarInscripcionUseCase.MOTIVO_MINIMO) {
+            state = state.copy(errorMotivo = RechazarComprobanteUseCase.MENSAJE_MOTIVO)
+            return
+        }
+        state = state.copy(visor = null, motivo = "", errorMotivo = null)
+        accion(visor.inscripcion, { rechazarComprobanteUseCase(comprobanteId, motivo) }) {
+            AvisoInscripciones.FotoRechazada(visor.inscripcion.equipo)
+        }
+    }
+
     fun onAvisoMostrado() {
         state = state.copy(aviso = null)
     }
@@ -168,6 +261,9 @@ class InscripcionesViewModel(
                     obtenerInscripcionesUseCase = app.container.obtenerInscripciones,
                     aprobarInscripcionUseCase = app.container.aprobarInscripcion,
                     rechazarInscripcionUseCase = app.container.rechazarInscripcion,
+                    obtenerFotoUseCase = app.container.obtenerFotoDeComprobante,
+                    aprobarComprobanteUseCase = app.container.aprobarComprobante,
+                    rechazarComprobanteUseCase = app.container.rechazarComprobante,
                 )
             }
         }

@@ -6,6 +6,10 @@ import co.edu.ufps.desafiosports.domain.use_case.competicion.AprobarInscripcionU
 import co.edu.ufps.desafiosports.domain.use_case.competicion.ObtenerInscripcionesUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.ObtenerMisTorneosUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.RechazarInscripcionUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.AprobarComprobanteUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.ObtenerFotoDeComprobanteUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.RechazarComprobanteUseCase
+import co.edu.ufps.desafiosports.testutil.FakeComprobantesRepository
 import co.edu.ufps.desafiosports.testutil.FakeCreadorRepository
 import co.edu.ufps.desafiosports.testutil.MainDispatcherRule
 import co.edu.ufps.desafiosports.testutil.inscripcionDePrueba
@@ -35,7 +39,12 @@ class SeccionCreadorViewModelTest {
         obtenerInscripcionesUseCase = ObtenerInscripcionesUseCase(repositorio),
         aprobarInscripcionUseCase = AprobarInscripcionUseCase(repositorio),
         rechazarInscripcionUseCase = RechazarInscripcionUseCase(repositorio),
+        obtenerFotoUseCase = ObtenerFotoDeComprobanteUseCase(comprobantes),
+        aprobarComprobanteUseCase = AprobarComprobanteUseCase(comprobantes),
+        rechazarComprobanteUseCase = RechazarComprobanteUseCase(comprobantes),
     )
+
+    private val comprobantes = FakeComprobantesRepository()
 
     private fun acciones() = repositorio.llamadas.filter { it.startsWith("aprobar") || it.startsWith("rechazar") }
 

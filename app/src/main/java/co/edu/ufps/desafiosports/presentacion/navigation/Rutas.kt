@@ -77,6 +77,14 @@ data class ArbitrosTorneo(val torneoId: String, val nombre: String = "")
 @Serializable
 data class PartidosTorneo(val torneoId: String, val nombre: String = "")
 
+/** La cuota y a dónde se le paga al organizador (MOV-0017). */
+@Serializable
+data class DatosDePagoTorneo(val torneoId: String, val nombre: String = "")
+
+/** El delegado paga la inscripción y sube la foto del comprobante (MOV-0017). */
+@Serializable
+data class PagoInscripcion(val torneoId: String, val torneo: String = "", val equipo: String = "")
+
 /** Aceptar una invitación recibida: se pega el enlace. */
 @Serializable
 data object Invitacion

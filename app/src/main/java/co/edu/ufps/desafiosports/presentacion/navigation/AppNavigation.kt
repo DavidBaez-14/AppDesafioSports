@@ -2,6 +2,8 @@ package co.edu.ufps.desafiosports.presentacion.navigation
 
 import co.edu.ufps.desafiosports.presentacion.delegado.AgregarJugadorScreen
 import co.edu.ufps.desafiosports.presentacion.delegado.PlantelScreen
+import co.edu.ufps.desafiosports.presentacion.delegado.PagoInscripcionScreen
+import co.edu.ufps.desafiosports.presentacion.creador.DatosDePagoScreen
 import co.edu.ufps.desafiosports.presentacion.delegado.InscribirEquipoScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -173,6 +175,7 @@ fun AppNavigation(
                 onAbrirPlantel = { torneo, relacion ->
                     navController.navigate(PlantelEquipo(relacion.equipoTorneoId, relacion.equipo, torneo.nombre, torneo.exigeDocumento))
                 },
+                onPagar = { torneo, relacion -> navController.navigate(PagoInscripcion(torneo.id, torneo.nombre, relacion.equipo)) },
                 onInscribir = { torneo, enlaceToken ->
                     val cuota = if (torneo.cobraInscripcion) torneo.valorInscripcion?.toLong() ?: 0 else 0
                     navController.navigate(
@@ -202,6 +205,12 @@ fun AppNavigation(
         }
         composable<AgregarJugador> {
             AgregarJugadorScreen(onVolver = { navController.popBackStack() })
+        }
+        composable<PagoInscripcion> {
+            PagoInscripcionScreen(onVolver = { navController.popBackStack() })
+        }
+        composable<DatosDePagoTorneo> {
+            DatosDePagoScreen(onVolver = { navController.popBackStack() })
         }
         composable<Diagnostico> {
             // Accesos directos a las secciones, útiles para probar sin pasar por Inicio.
@@ -236,6 +245,7 @@ fun AppNavigation(
                 onInscripciones = { navController.navigate(InscripcionesTorneo(ruta.torneoId, ruta.nombre)) },
                 onArbitros = { navController.navigate(ArbitrosTorneo(ruta.torneoId, ruta.nombre)) },
                 onPartidos = { navController.navigate(PartidosTorneo(ruta.torneoId, ruta.nombre)) },
+                onDatosDePago = { navController.navigate(DatosDePagoTorneo(ruta.torneoId, ruta.nombre)) },
             )
         }
         composable<ArbitrosTorneo> {

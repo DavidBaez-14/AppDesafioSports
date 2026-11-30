@@ -99,4 +99,5 @@ internal fun InscripcionDto.aDominio(): Inscripcion = Inscripcion(
     motivoRechazo = motivoRechazo?.takeIf { it.isNotBlank() },
     fecha = fechaInscripcion.aFechaHora(),
     monto = montoInscripcion?.let { BigDecimal.valueOf(it) },
+    comprobante = comprobante.aDominio(),
 )

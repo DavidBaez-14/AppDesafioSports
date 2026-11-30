@@ -66,6 +66,7 @@ import co.edu.ufps.desafiosports.R
 import co.edu.ufps.desafiosports.domain.model.AccionDelTorneo
 import co.edu.ufps.desafiosports.domain.model.Deporte
 import co.edu.ufps.desafiosports.domain.model.EquipoInscrito
+import co.edu.ufps.desafiosports.domain.model.EstadoComprobante
 import co.edu.ufps.desafiosports.domain.model.EstadoInscripcion
 import co.edu.ufps.desafiosports.domain.model.EstadoPartido
 import co.edu.ufps.desafiosports.domain.model.EstadoTorneo
@@ -114,6 +115,8 @@ data class AccionesTorneo(
     val onInscribir: () -> Unit = {},
     /** "Ver plantel", para el delegado (MOV-0015). */
     val onAbrirPlantel: () -> Unit = {},
+    /** "Pagar la inscripción", para el delegado de un torneo que cobra (MOV-0017). */
+    val onPagar: () -> Unit = {},
 )
 
 /** Detalle del torneo (MOV-0005). */
@@ -125,6 +128,7 @@ fun TorneoScreen(
     onAbrirArbitro: () -> Unit,
     onInscribir: (TorneoDetalle, enlaceToken: String?) -> Unit,
     onAbrirPlantel: (TorneoDetalle, RelacionConEquipo) -> Unit,
+    onPagar: (TorneoDetalle, RelacionConEquipo) -> Unit = { _, _ -> },
     viewModel: TorneoViewModel = viewModel(factory = TorneoViewModel.Factory),
 ) {
     LifecycleResumeEffect(Unit) {
@@ -144,6 +148,10 @@ fun TorneoScreen(
         onAbrirPlantel = {
             val relacion = torneo?.miRelacion?.delegadoDe
             if (torneo != null && relacion != null) onAbrirPlantel(torneo, relacion)
+        },
+        onPagar = {
+            val relacion = torneo?.miRelacion?.delegadoDe
+            if (torneo != null && relacion != null) onPagar(torneo, relacion)
         },
     )
     TorneoContenido(state = state, hoy = LocalDate.now(), acciones = acciones, onVolver = onVolver)
@@ -411,7 +419,27 @@ private fun FranjaDeAccion(torneo: TorneoDetalle, accion: AccionDelTorneo, accio
                 }
                 is AccionDelTorneo.Delegado -> {
                     FilaDeRelacion(stringResource(R.string.torneo_franja_delegas, accion.relacion.equipo), accion.relacion.estadoInscripcion)
-                    if (accion.relacion.estadoInscripcion == EstadoInscripcion.PENDIENTE_PAGO) {
+                    val pendiente = accion.relacion.estadoInscripcion == EstadoInscripcion.PENDIENTE_PAGO
+                    val cobra = torneo.cobraInscripcion && (torneo.valorInscripcion?.signum() ?: 0) > 0
+                    if (pendiente && cobra) {
+                        // MOV-0017: cómo va la foto del pago y el botón para subirla o verla.
+                        val comprobante = EstadoComprobante.desde(accion.relacion.comprobante)
+                        TextoDeFranja(
+                            stringResource(
+                                when (comprobante) {
+                                    EstadoComprobante.PENDIENTE_REVISION -> R.string.torneo_franja_pago_en_revision
+                                    EstadoComprobante.RECHAZADO -> R.string.torneo_franja_pago_rechazado
+                                    else -> R.string.torneo_franja_pago_falta
+                                },
+                            ),
+                        )
+                        val verPago = comprobante == EstadoComprobante.PENDIENTE_REVISION
+                        if (verPago) {
+                            BotonContorno(stringResource(R.string.torneo_ver_pago), acciones.onPagar, Modifier.fillMaxWidth().testTag("torneo_pagar"))
+                        } else {
+                            BotonPrimario(stringResource(R.string.torneo_pagar), acciones.onPagar, Modifier.fillMaxWidth().testTag("torneo_pagar"))
+                        }
+                    } else if (pendiente) {
                         TextoDeFranja(stringResource(R.string.torneo_franja_pendiente))
                     }
                     BotonContorno(

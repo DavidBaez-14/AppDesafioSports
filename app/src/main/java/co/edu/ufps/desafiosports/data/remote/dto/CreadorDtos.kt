@@ -69,6 +69,8 @@ data class InscripcionDto(
     val motivoRechazo: String? = null,
     val fechaInscripcion: String? = null,
     val montoInscripcion: Double? = null,
+    /** Backend 0032: la foto del pago; null si no hay. */
+    val comprobante: ComprobanteResumenDto? = null,
 )
 
 /** Cuerpo de `POST …/inscripciones/{id}/rechazar`. */

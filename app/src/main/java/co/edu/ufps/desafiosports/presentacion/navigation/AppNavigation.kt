@@ -3,6 +3,7 @@ package co.edu.ufps.desafiosports.presentacion.navigation
 import co.edu.ufps.desafiosports.presentacion.delegado.AgregarJugadorScreen
 import co.edu.ufps.desafiosports.presentacion.delegado.PlantelScreen
 import co.edu.ufps.desafiosports.presentacion.delegado.InscribirEquipoScreen
+import co.edu.ufps.desafiosports.presentacion.delegado.SubirComprobanteScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -179,6 +180,10 @@ fun AppNavigation(
                         InscribirEquipo(torneo.id, torneo.nombre, enlaceToken.orEmpty(), cuota, torneo.exigeDocumento),
                     )
                 },
+                onSubirComprobante = { torneo, relacion ->
+                    val cuota = if (torneo.cobraInscripcion) torneo.valorInscripcion?.toLong() ?: 0 else 0
+                    navController.navigate(SubirComprobante(relacion.equipoTorneoId, relacion.equipo, torneo.nombre, cuota))
+                },
             )
         }
         composable<InscribirEquipo> { entrada ->
@@ -191,7 +196,15 @@ fun AppNavigation(
                         popUpTo<InscribirEquipo> { inclusive = true }
                     }
                 },
+                onSubirComprobante = { hecha ->
+                    navController.navigate(SubirComprobante(hecha.equipoTorneoId, hecha.equipo, ruta.nombre, ruta.cuota)) {
+                        popUpTo<InscribirEquipo> { inclusive = true }
+                    }
+                },
             )
+        }
+        composable<SubirComprobante> {
+            SubirComprobanteScreen(onVolver = { navController.popBackStack() })
         }
         composable<PlantelEquipo> { entrada ->
             val ruta = entrada.toRoute<PlantelEquipo>()

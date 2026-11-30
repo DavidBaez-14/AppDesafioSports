@@ -26,6 +26,7 @@
 | [MOV-0016](MOV-0016-cierre-partido.md) | Cerrar el partido como en un torneo real: W.O., penales, descanso y solo aptos | en-revision | F2 | David | MOV-0009, MOV-0012 · backend 0031 | `mov-0016-cierre-partido` |
 | [MOV-0017](MOV-0017-comprobante-inscripcion.md) | Comprobante de pago de la inscripción: foto del delegado y revisión del organizador | en-revision | F1 | David | MOV-0008, MOV-0014 · backend 0032 | `mov-0017-comprobante-inscripcion` |
 
+- **MOV-0016 y MOV-0017 están en `main`** (30-nov-2026, 3e5526c), con el **backend 0031 y 0032** (f3cea49). Siguen `en-revision` hasta probarlas en el emulador. El recorrido paso a paso y los torneos de prueba están en [`docs/pruebas/emulador-mov-0016-0017.md`](../pruebas/emulador-mov-0016-0017.md).
 - **MOV-0001 a MOV-0015 están en `main`** (23-nov-2026), junto con el **backend 0030**. MOV-0003 sigue `en-revision` solo porque falta probar el registro real con un correo propio.
 - **Pendiente en el emulador** (cubierto por pruebas, ver el registro de cada spec): generar partidos y asignar árbitros (MOV-0011); invitaciones recibidas, expulsados y reabrir (MOV-0012); programar partidos (MOV-0013); enviar una inscripción (MOV-0014); y agregar, cambiar números y quitar en el plantel (MOV-0015). Todo eso se prueba en un solo recorrido: inscribir dos equipos, aprobarlos, armar los planteles, generar y programar los partidos, y arbitrar uno.
 - **Comprobantes:** MOV-0014 solo informaba la cuota; MOV-0017 (en revisión) agrega la foto del pago y su revisión.

@@ -127,3 +127,4 @@ Necesita la 0031 en Render, que se despliega desde `main`.
 |---|---|
 | 2026-11-30 | Spec escrita junto con el backend 0031 (rama `feature/0031-cierre-partidos-seguro`, 34c7449) |
 | 2026-11-30 | Implementada en `mov-0016-cierre-partido`. Pruebas: `CierreDePartidoTest` (5), `CierreDePartidoRepositoryTest` (5) y 7 nuevas en `PlanillaViewModelTest`. Suite: 472 pruebas, 0 fallos; `assembleDebug` OK. **Falta la verificación en el emulador (§8)**, que necesita la 0031 en Render; por eso queda `en-revision` |
+| 2026-11-30 | Integrada a `main` (3e5526c) con el backend 0031 (f3cea49), por pedido de David. Claude armó en DesafioSportsDev el torneo *PRUEBA MOV-0016 · Eliminación*: Halcones vs Tiburones, Cóndores con descanso y la final, con arbitro01 asignado. El recorrido para el emulador está en `docs/pruebas/emulador-mov-0016-0017.md` §4 |

@@ -124,3 +124,12 @@ data class AgregarJugador(
     val equipo: String = "",
     val exigeDocumento: Boolean = false,
 )
+
+/** Subir comprobante de pago de inscripción (MOV-0016). */
+@Serializable
+data class SubirComprobante(
+    val equipoTorneoId: String,
+    val equipo: String = "",
+    val torneo: String = "",
+    val cuota: Long = 0,
+)

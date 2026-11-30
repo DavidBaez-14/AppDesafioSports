@@ -112,6 +112,8 @@ data class AccionesTorneo(
     val onInscribir: () -> Unit = {},
     /** "Ver plantel", para el delegado (MOV-0015). */
     val onAbrirPlantel: () -> Unit = {},
+    /** "Subir comprobante de pago" cuando la inscripción está pendiente de pago (MOV-0016). */
+    val onSubirComprobante: () -> Unit = {},
 )
 
 /** Detalle del torneo (MOV-0005). */
@@ -123,6 +125,7 @@ fun TorneoScreen(
     onAbrirArbitro: () -> Unit,
     onInscribir: (TorneoDetalle, enlaceToken: String?) -> Unit,
     onAbrirPlantel: (TorneoDetalle, RelacionConEquipo) -> Unit,
+    onSubirComprobante: (TorneoDetalle, RelacionConEquipo) -> Unit = { _, _ -> },
     viewModel: TorneoViewModel = viewModel(factory = TorneoViewModel.Factory),
 ) {
     LifecycleResumeEffect(Unit) {
@@ -142,6 +145,10 @@ fun TorneoScreen(
         onAbrirPlantel = {
             val relacion = torneo?.miRelacion?.delegadoDe
             if (torneo != null && relacion != null) onAbrirPlantel(torneo, relacion)
+        },
+        onSubirComprobante = {
+            val relacion = torneo?.miRelacion?.delegadoDe
+            if (torneo != null && relacion != null) onSubirComprobante(torneo, relacion)
         },
     )
     TorneoContenido(state = state, hoy = LocalDate.now(), acciones = acciones, onVolver = onVolver)
@@ -411,6 +418,13 @@ private fun FranjaDeAccion(torneo: TorneoDetalle, accion: AccionDelTorneo, accio
                     FilaDeRelacion(stringResource(R.string.torneo_franja_delegas, accion.relacion.equipo), accion.relacion.estadoInscripcion)
                     if (accion.relacion.estadoInscripcion == EstadoInscripcion.PENDIENTE_PAGO) {
                         TextoDeFranja(stringResource(R.string.torneo_franja_pendiente))
+                        if (torneo.cobraInscripcion) {
+                            BotonPrimario(
+                                stringResource(R.string.inscribir_subir_comprobante),
+                                acciones.onSubirComprobante,
+                                Modifier.fillMaxWidth().testTag("torneo_subir_comprobante"),
+                            )
+                        }
                     }
                     BotonContorno(
                         stringResource(R.string.torneo_ver_plantel),

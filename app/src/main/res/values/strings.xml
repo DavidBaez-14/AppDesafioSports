@@ -597,6 +597,19 @@
     <string name="inscribir_hecha_revision">El organizador revisa tu inscripción y la aprueba. Mientras tanto, la ves en Inicio, en Mis equipos.</string>
     <string name="inscribir_agregar_jugadores">Agregar jugadores</string>
     <string name="inscribir_hecha_aprobada">Tu inscripción ya está aprobada.</string>
+    <string name="inscribir_subir_comprobante">Subir comprobante</string>
+
+    <!-- Subir comprobante de pago (MOV-0016). -->
+    <string name="comprobante_titulo">Comprobante de pago</string>
+    <string name="comprobante_explicacion">Paga la cuota de %1$s al organizador y sube aquí la captura o foto del comprobante.</string>
+    <string name="comprobante_elegir">Elegir imagen</string>
+    <string name="comprobante_elegir_otra">Cambiar</string>
+    <string name="comprobante_quitar">Quitar archivo</string>
+    <string name="comprobante_archivo_sin_nombre">Archivo sin nombre</string>
+    <string name="comprobante_confirmar">Subir comprobante</string>
+    <string name="comprobante_subiendo">Subiendo…</string>
+    <string name="comprobante_hecho_titulo">Comprobante enviado</string>
+    <string name="comprobante_hecho_detalle">El organizador lo revisará. Cuando lo apruebe, tu inscripción queda aprobada.</string>
 
     <!-- Plantel del delegado (MOV-0015). -->
     <string name="plantel_titulo">Plantel</string>

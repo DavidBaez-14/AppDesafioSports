@@ -83,15 +83,18 @@ import retrofit2.create
 import co.edu.ufps.desafiosports.data.remote.api.TorneosApi
 import co.edu.ufps.desafiosports.data.remote.api.CompeticionApi
 import co.edu.ufps.desafiosports.data.remote.api.FinanzasApi
+import co.edu.ufps.desafiosports.data.repository.ComprobanteRepositoryImpl
 import co.edu.ufps.desafiosports.data.repository.MisEquiposRepositoryImpl
 import co.edu.ufps.desafiosports.data.repository.MultasRepositoryImpl
 import co.edu.ufps.desafiosports.data.repository.PerfilRepositoryImpl
+import co.edu.ufps.desafiosports.domain.repository.ComprobanteRepository
 import co.edu.ufps.desafiosports.domain.repository.MisEquiposRepository
 import co.edu.ufps.desafiosports.domain.repository.MultasRepository
 import co.edu.ufps.desafiosports.domain.repository.PerfilRepository
 import co.edu.ufps.desafiosports.domain.use_case.competicion.ObtenerMiPerfilUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.ObtenerMisEquiposUseCase
 import co.edu.ufps.desafiosports.domain.use_case.finanzas.ObtenerMisMultasUseCase
+import co.edu.ufps.desafiosports.domain.use_case.finanzas.SubirComprobanteUseCase
 import co.edu.ufps.desafiosports.data.repository.TorneosRepositoryImpl
 import co.edu.ufps.desafiosports.domain.repository.TorneosRepository
 import co.edu.ufps.desafiosports.domain.use_case.competicion.AbrirTorneoPorEnlaceUseCase
@@ -203,6 +206,11 @@ class AppContainer(val configuracion: Configuracion) {
     val obtenerMisEquipos by lazy { ObtenerMisEquiposUseCase(misEquiposRepository) }
     val obtenerMiPerfil by lazy { ObtenerMiPerfilUseCase(perfilRepository) }
     val obtenerMisMultas by lazy { ObtenerMisMultasUseCase(multasRepository) }
+
+    // Subir comprobante de pago (MOV-0016)
+    private val okHttpParaSubida: OkHttpClient by lazy { OkHttpClient() }
+    val comprobanteRepository: ComprobanteRepository by lazy { ComprobanteRepositoryImpl(finanzasApi, erroresHttp, okHttpParaSubida) }
+    val subirComprobante by lazy { SubirComprobanteUseCase(comprobanteRepository) }
 
     // Gestión del torneo: árbitros, partidos e invitaciones (MOV-0011)
     val gestionTorneoRepository: GestionTorneoRepository by lazy { GestionTorneoRepositoryImpl(gestionTorneoApi, erroresHttp) }

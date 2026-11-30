@@ -71,6 +71,7 @@ data class AccionesInscribir(
 fun InscribirEquipoScreen(
     onVolver: () -> Unit,
     onAgregarJugadores: (InscripcionHecha) -> Unit = {},
+    onSubirComprobante: (InscripcionHecha) -> Unit = {},
     viewModel: InscribirEquipoViewModel = viewModel(factory = InscribirEquipoViewModel.Factory),
 ) {
     InscribirEquipoContenido(
@@ -84,6 +85,7 @@ fun InscribirEquipoScreen(
         ),
         onVolver = onVolver,
         onAgregarJugadores = onAgregarJugadores,
+        onSubirComprobante = onSubirComprobante,
     )
 }
 
@@ -95,6 +97,7 @@ fun InscribirEquipoContenido(
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
     onAgregarJugadores: (InscripcionHecha) -> Unit = {},
+    onSubirComprobante: (InscripcionHecha) -> Unit = {},
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -115,7 +118,7 @@ fun InscribirEquipoContenido(
     ) { relleno ->
         val hecha = state.hecha
         when {
-            hecha != null -> Confirmacion(hecha, state.cuota, onVolver, { onAgregarJugadores(hecha) }, Modifier.padding(relleno))
+            hecha != null -> Confirmacion(hecha, state.cuota, onVolver, { onAgregarJugadores(hecha) }, { onSubirComprobante(hecha) }, Modifier.padding(relleno))
             state.cargando -> Cargando(Modifier.padding(relleno))
             state.error != null -> EstadoError(state.error, acciones.onReintentar, Modifier.padding(relleno), testTagBoton = "inscribir_reintentar")
             else -> Formulario(state, acciones, Modifier.padding(relleno))
@@ -262,8 +265,8 @@ private fun OpcionDeEquipo(
 }
 
 /**
- * Ya quedó inscrito: qué sigue. "Agregar jugadores" abre el plantel (MOV-0015); "Listo" vuelve al
- * torneo, que muestra la inscripción.
+ * Ya quedó inscrito: qué sigue. "Agregar jugadores" abre el plantel (MOV-0015); "Subir
+ * comprobante" va a MOV-0016 cuando hay cuota; "Listo" vuelve al torneo.
  */
 @Composable
 private fun Confirmacion(
@@ -271,6 +274,7 @@ private fun Confirmacion(
     cuota: Long,
     onListo: () -> Unit,
     onAgregarJugadores: () -> Unit,
+    onSubirComprobante: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val detalle = if (hecha.estado == EstadoInscripcion.APROBADO) {
@@ -286,9 +290,17 @@ private fun Confirmacion(
         detalle = detalle,
         accion = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // Cuando hay cuota y la inscripción está pendiente de pago, lo primero es subir el comprobante.
+                if (cuota > 0 && hecha.estado == EstadoInscripcion.PENDIENTE_PAGO) {
+                    BotonPrimario(
+                        stringResource(R.string.inscribir_subir_comprobante),
+                        onSubirComprobante,
+                        Modifier.testTag("inscribir_subir_comprobante"),
+                    )
+                }
                 // Sin el id de la inscripción no hay plantel que abrir.
                 if (hecha.equipoTorneoId.isNotBlank()) {
-                    BotonPrimario(
+                    BotonContorno(
                         stringResource(R.string.inscribir_agregar_jugadores),
                         onAgregarJugadores,
                         Modifier.testTag("inscribir_agregar_jugadores"),

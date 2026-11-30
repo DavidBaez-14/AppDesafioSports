@@ -138,7 +138,11 @@ private fun PartidoPublicoDto.aDominio(): PartidoDelTorneo? {
         fechaHora = fechaHora.aFechaHora(),
         lugar = lugar?.takeIf { it.isNotBlank() },
         estado = EstadoPartido.desde(estado),
-        marcador = if (m?.local != null && m.visitante != null) Marcador(m.local, m.visitante) else null,
+        marcador = if (m?.local != null && m.visitante != null) {
+            Marcador(m.local, m.visitante, m.penalesLocal, m.penalesVisitante)
+        } else {
+            null
+        },
     )
 }
 

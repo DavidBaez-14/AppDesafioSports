@@ -23,6 +23,7 @@
 | [MOV-0013](MOV-0013-programar-partidos.md) | Programar los partidos (fecha, hora y lugar) y volver a generarlos | hecha | F3 | David | MOV-0011, MOV-0012 · backend 0025 | `mov-0013-programar-partidos` |
 | [MOV-0014](MOV-0014-inscribir-equipo.md) | Inscribir un equipo en un torneo | hecha | F1 | David | MOV-0004, MOV-0005 · backend 0026 y 0029 | `mov-0014-inscribir-equipo` |
 | [MOV-0015](MOV-0015-plantel-delegado.md) | Plantel del equipo para su delegado | hecha | F1 | David | MOV-0005, MOV-0014 · backend 0018, 0022, 0023 y 0026 | `mov-0015-plantel-delegado` |
+| [MOV-0016](MOV-0016-cierre-partido.md) | Cerrar el partido como en un torneo real: W.O., penales, descanso y solo aptos | en-revision | F2 | David | MOV-0009, MOV-0012 · backend 0031 | `mov-0016-cierre-partido` |
 
 - **MOV-0001 a MOV-0015 están en `main`** (23-nov-2026), junto con el **backend 0030**. MOV-0003 sigue `en-revision` solo porque falta probar el registro real con un correo propio.
 - **Pendiente en el emulador** (cubierto por pruebas, ver el registro de cada spec): generar partidos y asignar árbitros (MOV-0011); invitaciones recibidas, expulsados y reabrir (MOV-0012); programar partidos (MOV-0013); enviar una inscripción (MOV-0014); y agregar, cambiar números y quitar en el plantel (MOV-0015). Todo eso se prueba en un solo recorrido: inscribir dos equipos, aprobarlos, armar los planteles, generar y programar los partidos, y arbitrar uno.

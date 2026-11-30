@@ -2,6 +2,7 @@ package co.edu.ufps.desafiosports.domain.use_case.competicion
 
 import co.edu.ufps.desafiosports.domain.model.EventoPartido
 import co.edu.ufps.desafiosports.domain.model.PartidosDeArbitro
+import co.edu.ufps.desafiosports.domain.model.Penales
 import co.edu.ufps.desafiosports.domain.model.Planilla
 import co.edu.ufps.desafiosports.domain.model.repartir
 import co.edu.ufps.desafiosports.domain.repository.ArbitrajeRepository
@@ -51,9 +52,19 @@ class AlinearEquipoUseCase(private val repositorio: ArbitrajeRepository) {
         repositorio.alinearEquipo(partidoId, equipoTorneoId)
 }
 
-/** Guarda el resultado: el backend actualiza la tabla y genera las multas de las tarjetas. */
+/**
+ * Guarda el resultado: el backend actualiza la tabla y genera las multas de las tarjetas. Una
+ * eliminatoria empatada lleva la tanda de [penales] (MOV-0016).
+ */
 class CerrarPartidoUseCase(private val repositorio: ArbitrajeRepository) {
-    suspend operator fun invoke(partidoId: String): Result<Unit> = repositorio.cerrarPartido(partidoId)
+    suspend operator fun invoke(partidoId: String, penales: Penales? = null): Result<Unit> =
+        repositorio.cerrarPartido(partidoId, penales)
+}
+
+/** Cierra el partido por W.O. a favor del equipo que se presentó (MOV-0016). */
+class DeclararWoUseCase(private val repositorio: ArbitrajeRepository) {
+    suspend operator fun invoke(partidoId: String, ganadorEquipoTorneoId: String): Result<Unit> =
+        repositorio.declararWo(partidoId, ganadorEquipoTorneoId)
 }
 
 /** Vuelve a abrir un partido cerrado para corregir su planilla. Solo quien organiza el torneo (MOV-0012). */

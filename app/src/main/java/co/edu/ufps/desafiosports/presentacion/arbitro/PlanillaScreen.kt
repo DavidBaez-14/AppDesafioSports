@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -45,6 +47,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -62,6 +65,7 @@ import co.edu.ufps.desafiosports.domain.model.JugadorPlanilla
 import co.edu.ufps.desafiosports.domain.model.Lado
 import co.edu.ufps.desafiosports.domain.model.Marcador
 import co.edu.ufps.desafiosports.domain.model.PartidoArbitro
+import co.edu.ufps.desafiosports.domain.model.Penales
 import co.edu.ufps.desafiosports.domain.model.Planilla
 import co.edu.ufps.desafiosports.presentacion.acceso.BotonPrincipal
 import co.edu.ufps.desafiosports.presentacion.comun.BotonContorno
@@ -100,6 +104,12 @@ data class AccionesPlanilla(
     val onCancelarReabrir: () -> Unit = {},
     val onConfirmarReabrir: () -> Unit = {},
     val onAvisoMostrado: () -> Unit = {},
+    // MOV-0016
+    val onCambiarPenal: (Lado, Int) -> Unit = { _, _ -> },
+    val onPedirWo: () -> Unit = {},
+    val onElegirGanadorWo: (Lado) -> Unit = {},
+    val onCancelarWo: () -> Unit = {},
+    val onConfirmarWo: () -> Unit = {},
 )
 
 /** Planilla del partido (MOV-0009). */
@@ -133,6 +143,11 @@ fun PlanillaScreen(
             onCancelarReabrir = viewModel::cancelarReabrir,
             onConfirmarReabrir = viewModel::confirmarReabrir,
             onAvisoMostrado = viewModel::onAvisoMostrado,
+            onCambiarPenal = viewModel::cambiarPenal,
+            onPedirWo = viewModel::pedirWo,
+            onElegirGanadorWo = viewModel::elegirGanadorWo,
+            onCancelarWo = viewModel::cancelarWo,
+            onConfirmarWo = viewModel::confirmarWo,
         )
     }
     PlanillaContenido(state = viewModel.state, acciones = acciones, onVolver = onVolver)
@@ -259,10 +274,23 @@ fun PlanillaContenido(
             val marcador = planilla.marcador
             AlertDialog(
                 onDismissRequest = acciones.onCancelarCierre,
+                // El diálogo es otra ventana: sin esto sus testTag no se ven desde fuera.
+                modifier = Modifier.semantics { testTagsAsResourceId = true },
                 title = { Text(stringResource(R.string.planilla_cerrar_titulo, marcador.local, marcador.visitante)) },
-                text = { Text(stringResource(R.string.planilla_cerrar_detalle)) },
+                text = {
+                    // MOV-0016: una eliminatoria empatada no se cierra sin la tanda de penales.
+                    if (state.pidePenales) {
+                        PenalesDelCierre(planilla, state.penales, acciones.onCambiarPenal)
+                    } else {
+                        Text(stringResource(R.string.planilla_cerrar_detalle))
+                    }
+                },
                 confirmButton = {
-                    TextButton(onClick = acciones.onConfirmarCierre, modifier = Modifier.testTag("cerrar_confirmar")) {
+                    TextButton(
+                        onClick = acciones.onConfirmarCierre,
+                        enabled = state.cierreListo,
+                        modifier = Modifier.testTag("cerrar_confirmar"),
+                    ) {
                         Text(stringResource(R.string.planilla_cerrar))
                     }
                 },
@@ -279,7 +307,10 @@ fun PlanillaContenido(
                 // El diálogo es otra ventana: sin esto sus testTag no se ven desde fuera.
                 modifier = Modifier.semantics { testTagsAsResourceId = true },
                 title = { Text(stringResource(R.string.planilla_reabrir_titulo)) },
-                text = { Text(stringResource(R.string.planilla_reabrir_detalle)) },
+                text = {
+                    val esWo = planilla.partido.estado == EstadoPartido.WO
+                    Text(stringResource(if (esWo) R.string.planilla_reabrir_detalle_wo else R.string.planilla_reabrir_detalle))
+                },
                 confirmButton = {
                     TextButton(onClick = acciones.onConfirmarReabrir, modifier = Modifier.testTag("reabrir_confirmar")) {
                         Text(stringResource(R.string.planilla_reabrir))
@@ -292,6 +323,117 @@ fun PlanillaContenido(
                 },
             )
         }
+        if (state.confirmandoWo) {
+            AlertDialog(
+                onDismissRequest = acciones.onCancelarWo,
+                modifier = Modifier.semantics { testTagsAsResourceId = true },
+                title = { Text(stringResource(R.string.planilla_wo_titulo)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.planilla_wo_detalle), modifier = Modifier.padding(bottom = 8.dp))
+                        OpcionDeWo(planilla.local.nombre, state.ganadorWo == Lado.LOCAL, { acciones.onElegirGanadorWo(Lado.LOCAL) }, "wo_local")
+                        OpcionDeWo(planilla.visitante.nombre, state.ganadorWo == Lado.VISITANTE, { acciones.onElegirGanadorWo(Lado.VISITANTE) }, "wo_visitante")
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = acciones.onConfirmarWo,
+                        enabled = state.ganadorWo != null,
+                        modifier = Modifier.testTag("wo_confirmar"),
+                    ) {
+                        Text(stringResource(R.string.planilla_wo))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = acciones.onCancelarWo, modifier = Modifier.testTag("wo_cancelar")) {
+                        Text(stringResource(R.string.accion_cancelar), color = MaterialTheme.colorScheme.onSurface)
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** Un equipo como opción del W.O.: toda la fila se toca y TalkBack la lee como radio. */
+@Composable
+private fun OpcionDeWo(nombre: String, elegido: Boolean, onElegir: () -> Unit, tag: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(selected = elegido, onClick = onElegir, role = Role.RadioButton)
+            .testTag(tag),
+    ) {
+        RadioButton(selected = elegido, onClick = null)
+        Text(
+            text = nombre,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 12.dp),
+        )
+    }
+}
+
+/**
+ * La tanda de penales dentro del diálogo de cierre (MOV-0016): un contador por equipo, sin teclado,
+ * y debajo quién gana. Con la tanda empatada el botón de cerrar queda apagado.
+ */
+@Composable
+private fun PenalesDelCierre(planilla: Planilla, penales: Penales, onCambiar: (Lado, Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.planilla_penales_instruccion), modifier = Modifier.padding(bottom = 8.dp))
+        ContadorDePenales(planilla.local.nombre, penales.local, { onCambiar(Lado.LOCAL, it) }, "penales_local")
+        ContadorDePenales(planilla.visitante.nombre, penales.visitante, { onCambiar(Lado.VISITANTE, it) }, "penales_visitante")
+        val ganador = when {
+            penales.local > penales.visitante -> planilla.local.nombre
+            penales.visitante > penales.local -> planilla.visitante.nombre
+            else -> null
+        }
+        Text(
+            text = ganador?.let { stringResource(R.string.planilla_penales_gana, it) }
+                ?: stringResource(R.string.planilla_penales_sin_ganador),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (ganador == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .testTag("penales_resultado"),
+        )
+    }
+}
+
+@Composable
+private fun ContadorDePenales(equipo: String, valor: Int, onCambiar: (Int) -> Unit, tag: String) {
+    val lectura = stringResource(R.string.planilla_penales_valor, equipo, valor)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+    ) {
+        Text(
+            text = equipo,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = { onCambiar(-1) }, enabled = valor > 0, modifier = Modifier.testTag("${tag}_menos")) {
+            Icon(painterResource(R.drawable.ic_remove), contentDescription = stringResource(R.string.planilla_penal_menos, equipo))
+        }
+        Text(
+            text = valor.toString(),
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .width(40.dp)
+                .clearAndSetSemantics { contentDescription = lectura }
+                .testTag("${tag}_valor"),
+        )
+        IconButton(onClick = { onCambiar(1) }, enabled = valor < MAXIMO_PENALES, modifier = Modifier.testTag("${tag}_mas")) {
+            Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.planilla_penal_mas, equipo))
+        }
     }
 }
 
@@ -301,6 +443,7 @@ private fun textoDeAviso(aviso: AvisoPlanilla): String = when (aviso) {
         stringResource(R.string.planilla_aviso_registrado, nombreDeEvento(aviso.evento.tipo), aviso.evento.jugadorNombre)
     AvisoPlanilla.EventoQuitado -> stringResource(R.string.planilla_aviso_quitado)
     AvisoPlanilla.PartidoCerrado -> stringResource(R.string.planilla_aviso_cerrado)
+    AvisoPlanilla.PartidoConWo -> stringResource(R.string.planilla_aviso_wo)
     AvisoPlanilla.PartidoReabierto -> stringResource(R.string.planilla_aviso_reabierto)
     AvisoPlanilla.SinActualizar -> stringResource(R.string.planilla_aviso_sin_actualizar)
     is AvisoPlanilla.Fallo -> aviso.mensaje
@@ -346,6 +489,20 @@ private fun CuerpoPlanilla(state: PlanillaState, planilla: Planilla, acciones: A
                     modifier = Modifier
                         .padding(top = 12.dp)
                         .testTag("planilla_alineacion"),
+                )
+            }
+        }
+
+        // MOV-0016: poco frecuente, así que va como una fila más y no en la barra principal.
+        if (state.editable) {
+            item(key = "wo") {
+                Fila(
+                    titulo = stringResource(R.string.planilla_wo),
+                    detalle = stringResource(R.string.planilla_wo_fila_detalle),
+                    inicio = { IconoEnCirculo(R.drawable.ic_flag) },
+                    fin = { FlechaFila() },
+                    onClick = acciones.onPedirWo,
+                    modifier = Modifier.testTag("planilla_wo"),
                 )
             }
         }

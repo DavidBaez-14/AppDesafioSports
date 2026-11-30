@@ -5,10 +5,14 @@ import java.time.LocalDateTime
 
 /** Estado de un partido según el backend. Lo que la app no conoce cae en [DESCONOCIDO]. */
 enum class EstadoPartido {
-    PROGRAMADO, EN_CURSO, FINALIZADO, APLAZADO, WO, DESCONOCIDO;
+    PROGRAMADO, EN_CURSO, FINALIZADO, APLAZADO, WO,
 
-    /** Ya tiene resultado: no admite más eventos. */
-    val cerrado: Boolean get() = this == FINALIZADO || this == WO
+    /** No se juega: un equipo pasa directo o su rival fue descalificado (MOV-0016). */
+    DESCANSO,
+    DESCONOCIDO;
+
+    /** Ya tiene resultado (o no se juega): no admite más eventos. */
+    val cerrado: Boolean get() = this == FINALIZADO || this == WO || this == DESCANSO
 
     companion object {
         fun desde(codigo: String?): EstadoPartido = entries.firstOrNull { it.name == codigo } ?: DESCONOCIDO
@@ -17,7 +21,30 @@ enum class EstadoPartido {
 
 data class EquipoEnPartido(val equipoTorneoId: String, val nombre: String)
 
-data class Marcador(val local: Int, val visitante: Int)
+/**
+ * Goles de cada lado y, si una eliminatoria terminó empatada, la tanda de penales (MOV-0016).
+ * Siempre es lo que mandó el backend.
+ */
+data class Marcador(
+    val local: Int,
+    val visitante: Int,
+    val penalesLocal: Int? = null,
+    val penalesVisitante: Int? = null,
+) {
+    val porPenales: Boolean get() = penalesLocal != null && penalesVisitante != null
+
+    /** Quién ganó: por goles o, si empataron, por penales. Null si no hay ganador (todavía). */
+    val ganador: Lado?
+        get() {
+            val porGoles = local.compareTo(visitante)
+            val diferencia = if (porGoles != 0 || !porPenales) porGoles else penalesLocal!!.compareTo(penalesVisitante!!)
+            return when {
+                diferencia > 0 -> Lado.LOCAL
+                diferencia < 0 -> Lado.VISITANTE
+                else -> null
+            }
+        }
+}
 
 /** Un partido que la persona arbitra (MOV-0009). */
 data class PartidoArbitro(
@@ -38,6 +65,8 @@ data class PartidoArbitro(
     val marcador: Marcador?,
     /** False si lo ve por el permiso "todos los partidos" del torneo. */
     val asignado: Boolean,
+    /** Fuera de la fase de grupos: si termina empatado se define por penales (MOV-0016). */
+    val eliminatoria: Boolean = false,
 ) {
     val cruceDefinido: Boolean get() = local != null && visitante != null
 }

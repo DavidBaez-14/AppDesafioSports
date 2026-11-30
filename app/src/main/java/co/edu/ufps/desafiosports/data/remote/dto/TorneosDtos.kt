@@ -39,7 +39,13 @@ data class EquipoPublicoDto(val equipoTorneoId: String? = null, val nombre: Stri
 data class EquipoEnPartidoPublicoDto(val equipoTorneoId: String? = null, val nombre: String? = null)
 
 @Serializable
-data class MarcadorPublicoDto(val local: Int? = null, val visitante: Int? = null)
+data class MarcadorPublicoDto(
+    val local: Int? = null,
+    val visitante: Int? = null,
+    /** Backend 0031: la tanda de una eliminatoria empatada. */
+    val penalesLocal: Int? = null,
+    val penalesVisitante: Int? = null,
+)
 
 @Serializable
 data class PartidoPublicoDto(

@@ -71,6 +71,7 @@ import co.edu.ufps.desafiosports.domain.model.EstadoPartido
 import co.edu.ufps.desafiosports.domain.model.EstadoTorneo
 import co.edu.ufps.desafiosports.domain.model.FilaTabla
 import co.edu.ufps.desafiosports.domain.model.FormatoTorneo
+import co.edu.ufps.desafiosports.domain.model.Lado
 import co.edu.ufps.desafiosports.domain.model.Marcador
 import co.edu.ufps.desafiosports.domain.model.MiRelacion
 import co.edu.ufps.desafiosports.domain.model.PartidoDelTorneo
@@ -84,6 +85,7 @@ import co.edu.ufps.desafiosports.presentacion.comun.BotonContorno
 import co.edu.ufps.desafiosports.presentacion.comun.BotonPrimario
 import co.edu.ufps.desafiosports.presentacion.comun.Cargando
 import co.edu.ufps.desafiosports.presentacion.comun.ChipEstado
+import co.edu.ufps.desafiosports.presentacion.comun.CifraDePenales
 import co.edu.ufps.desafiosports.presentacion.comun.CifraDeCupos
 import co.edu.ufps.desafiosports.presentacion.comun.ErrorDePantalla
 import co.edu.ufps.desafiosports.presentacion.comun.EstadoError
@@ -545,8 +547,10 @@ private fun FilaPartidoDelTorneo(partido: PartidoDelTorneo, hoy: LocalDate) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f).padding(start = 8.dp)) {
             val porDefinir = stringResource(R.string.partido_equipo_por_definir)
-            LineaDeEquipo(partido.local ?: porDefinir, cifras?.local, atenuado = cifras != null && cifras.visitante > cifras.local)
-            LineaDeEquipo(partido.visitante ?: porDefinir, cifras?.visitante, atenuado = cifras != null && cifras.local > cifras.visitante)
+            // MOV-0016: si se definió por penales, gana (y va en tinta) quien ganó la tanda.
+            val ganador = cifras?.ganador
+            LineaDeEquipo(partido.local ?: porDefinir, cifras?.local, cifras?.penalesLocal, atenuado = ganador == Lado.VISITANTE)
+            LineaDeEquipo(partido.visitante ?: porDefinir, cifras?.visitante, cifras?.penalesVisitante, atenuado = ganador == Lado.LOCAL)
             partido.lugar?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
@@ -555,16 +559,19 @@ private fun FilaPartidoDelTorneo(partido: PartidoDelTorneo, hoy: LocalDate) {
             EstadoPartido.EN_CURSO -> ChipEstado(stringResource(R.string.partido_en_juego), Modifier.padding(start = 8.dp), tono = Tono.AHORA)
             EstadoPartido.WO -> ChipEstado(stringResource(R.string.partido_wo), Modifier.padding(start = 8.dp))
             EstadoPartido.APLAZADO -> ChipEstado(stringResource(R.string.partido_aplazado), Modifier.padding(start = 8.dp), tono = Tono.ADVERTENCIA)
+            EstadoPartido.DESCANSO -> ChipEstado(stringResource(R.string.partido_descansa), Modifier.padding(start = 8.dp))
             else -> Unit
         }
     }
 }
 
 @Composable
-private fun LineaDeEquipo(nombre: String, cifra: Int?, atenuado: Boolean) {
+private fun LineaDeEquipo(nombre: String, cifra: Int?, penales: Int?, atenuado: Boolean) {
     val color = if (atenuado) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(nombre, style = MaterialTheme.typography.titleMedium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        // MOV-0016: los penales entre paréntesis antes de la cifra, para que las cifras queden en columna.
+        if (cifra != null && penales != null) CifraDePenales(penales)
         if (cifra != null) {
             Text(
                 text = cifra.toString(),

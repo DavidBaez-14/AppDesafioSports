@@ -66,7 +66,17 @@ internal fun Tablero(planilla: Planilla, modifier: Modifier = Modifier) {
     val local = partido.local?.nombre ?: stringResource(R.string.partido_equipo_por_definir)
     val visitante = partido.visitante?.nombre ?: stringResource(R.string.partido_equipo_por_definir)
     val contexto = listOfNotNull(partido.torneo, partido.fase).filter { it.isNotBlank() }.joinToString(" · ")
-    val lectura = stringResource(R.string.planilla_marcador_lectura, local, marcador.local, visitante, marcador.visitante)
+    val penales = if (marcador.porPenales) {
+        stringResource(R.string.partido_penales, marcador.penalesLocal ?: 0, marcador.penalesVisitante ?: 0)
+    } else {
+        null
+    }
+    val lecturaPenales = if (marcador.porPenales) {
+        stringResource(R.string.planilla_penales_lectura, marcador.penalesLocal ?: 0, marcador.penalesVisitante ?: 0)
+    } else {
+        ""
+    }
+    val lectura = stringResource(R.string.planilla_marcador_lectura, local, marcador.local, visitante, marcador.visitante) + lecturaPenales
     val enJuego = partido.estado == EstadoPartido.EN_CURSO
 
     Surface(
@@ -105,6 +115,18 @@ internal fun Tablero(planilla: Planilla, modifier: Modifier = Modifier) {
                 )
                 LadoDelTablero(visitante, marcador.visitante, Modifier.weight(1f))
             }
+            // MOV-0016: la tanda de una eliminatoria empatada, debajo de las cifras y en secundaria.
+            if (penales != null) {
+                Text(
+                    text = penales,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .clearAndSetSemantics { }
+                        .testTag("planilla_penales"),
+                )
+            }
             Spacer(Modifier.height(12.dp))
             when (partido.estado) {
                 EstadoPartido.PROGRAMADO -> ChipEstado(stringResource(R.string.partido_programado), icono = R.drawable.ic_schedule)
@@ -113,6 +135,7 @@ internal fun Tablero(planilla: Planilla, modifier: Modifier = Modifier) {
                 EstadoPartido.FINALIZADO -> ChipEstado(stringResource(R.string.planilla_cerrado), tono = Tono.EXITO, icono = R.drawable.ic_task_alt)
                 EstadoPartido.WO -> ChipEstado(stringResource(R.string.partido_wo))
                 EstadoPartido.APLAZADO -> ChipEstado(stringResource(R.string.partido_aplazado), tono = Tono.ADVERTENCIA)
+                EstadoPartido.DESCANSO -> ChipEstado(stringResource(R.string.partido_descansa))
                 EstadoPartido.DESCONOCIDO -> Unit
             }
             val lugar = partido.lugar

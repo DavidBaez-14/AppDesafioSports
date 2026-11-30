@@ -16,6 +16,9 @@ data class EquipoEnPartidoDto(
 data class MarcadorDto(
     val local: Int? = null,
     val visitante: Int? = null,
+    /** Backend 0031: la tanda de una eliminatoria empatada. */
+    val penalesLocal: Int? = null,
+    val penalesVisitante: Int? = null,
 )
 
 /** `ArbitroPartidoDTO`. */
@@ -34,6 +37,8 @@ data class ArbitroPartidoDto(
     val estado: String? = null,
     val marcador: MarcadorDto? = null,
     val asignado: Boolean? = null,
+    /** Backend 0031: fuera de la fase de grupos. */
+    val eliminatoria: Boolean? = null,
 )
 
 @Serializable
@@ -99,3 +104,17 @@ data class AlineacionRequestDto(
 /** Cuerpo de `POST …/alineacion/add-all`. */
 @Serializable
 data class AlinearEquipoRequestDto(val equipoTorneoId: String)
+
+/** Cuerpo de `POST …/cerrar` (backend 0031). Sin penales viaja `{}`: los null no se envían. */
+@Serializable
+data class CerrarPartidoRequestDto(
+    val penalesLocal: Int? = null,
+    val penalesVisitante: Int? = null,
+)
+
+/** Cuerpo de `POST …/wo`. */
+@Serializable
+data class WoRequestDto(
+    val ganadorEquipoTorneoId: String,
+    val motivo: String,
+)

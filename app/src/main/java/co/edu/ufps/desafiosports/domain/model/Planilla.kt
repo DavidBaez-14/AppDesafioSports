@@ -27,8 +27,9 @@ data class EquipoPlanilla(
     /**
      * A quién se le puede anotar un evento (MOV-0012): solo a quien está alineado y sigue en la
      * cancha, por número de camiseta. Primero se pasa lista; el backend rechaza lo demás.
+     * MOV-0016: tampoco a quien quedó no apto después de alinearlo (suspensión o multa pendiente).
      */
-    fun candidatos(): List<JugadorPlanilla> = jugadores.filter { it.alineado && !it.expulsado }
+    fun candidatos(): List<JugadorPlanilla> = jugadores.filter { it.alineado && !it.expulsado && it.apto }
         .sortedWith(compareBy<JugadorPlanilla> { it.numeroCamiseta ?: Int.MAX_VALUE }.thenBy { it.nombre })
 }
 
@@ -45,6 +46,9 @@ data class EventoPartido(
 
 enum class Lado { LOCAL, VISITANTE }
 
+/** Cómo quedó la tanda de penales de una eliminatoria empatada (MOV-0016). */
+data class Penales(val local: Int, val visitante: Int)
+
 /** Todo lo que muestra la planilla del árbitro (MOV-0009). Siempre es lo que respondió el backend. */
 data class Planilla(
     val partido: PartidoArbitro,
@@ -59,6 +63,9 @@ data class Planilla(
     val puedeReabrir: Boolean = false,
 ) {
     val marcador: Marcador get() = partido.marcador ?: Marcador(0, 0)
+
+    /** Eliminatoria empatada: para cerrarla hay que anotar la tanda de penales (MOV-0016). */
+    val definePorPenales: Boolean get() = partido.eliminatoria && marcador.local == marcador.visitante
 
     fun equipo(lado: Lado): EquipoPlanilla = if (lado == Lado.LOCAL) local else visitante
 

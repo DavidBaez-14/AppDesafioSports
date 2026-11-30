@@ -7,6 +7,7 @@ import co.edu.ufps.desafiosports.domain.model.EventoPartido
 import co.edu.ufps.desafiosports.domain.model.JugadorPlanilla
 import co.edu.ufps.desafiosports.domain.model.Marcador
 import co.edu.ufps.desafiosports.domain.model.PartidoArbitro
+import co.edu.ufps.desafiosports.domain.model.Penales
 import co.edu.ufps.desafiosports.domain.model.Planilla
 import co.edu.ufps.desafiosports.domain.repository.ArbitrajeRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -68,7 +69,11 @@ class FakeArbitrajeRepository : ArbitrajeRepository {
 
     override suspend fun alinearEquipo(partidoId: String, equipoTorneoId: String): Result<Unit> = accion("alinear-todos:$equipoTorneoId")
 
-    override suspend fun cerrarPartido(partidoId: String): Result<Unit> = accion("cerrar")
+    override suspend fun cerrarPartido(partidoId: String, penales: Penales?): Result<Unit> =
+        accion(if (penales == null) "cerrar" else "cerrar:${penales.local}-${penales.visitante}")
+
+    override suspend fun declararWo(partidoId: String, ganadorEquipoTorneoId: String): Result<Unit> =
+        accion("wo:$ganadorEquipoTorneoId")
 
     override suspend fun reabrirPartido(partidoId: String): Result<Unit> = accion("reabrir")
 
@@ -86,6 +91,7 @@ fun partidoDePrueba(
     estado: EstadoPartido = EstadoPartido.PROGRAMADO,
     marcador: Marcador? = null,
     conCruce: Boolean = true,
+    eliminatoria: Boolean = false,
 ) = PartidoArbitro(
     id = id,
     torneoId = "t1",
@@ -99,6 +105,7 @@ fun partidoDePrueba(
     estado = estado,
     marcador = marcador,
     asignado = true,
+    eliminatoria = eliminatoria,
 )
 
 fun jugadorDePrueba(
@@ -135,8 +142,9 @@ fun planillaDePrueba(
     marcador: Marcador? = null,
     eventos: List<EventoPartido> = emptyList(),
     conCruce: Boolean = true,
+    eliminatoria: Boolean = false,
 ) = Planilla(
-    partido = partidoDePrueba(estado = estado, marcador = marcador, conCruce = conCruce),
+    partido = partidoDePrueba(estado = estado, marcador = marcador, conCruce = conCruce, eliminatoria = eliminatoria),
     tiposEvento = listOf("GOL", "AMARILLA", "AZUL", "ROJA"),
     local = EquipoPlanilla(
         "eq-local", "Halcones FC",

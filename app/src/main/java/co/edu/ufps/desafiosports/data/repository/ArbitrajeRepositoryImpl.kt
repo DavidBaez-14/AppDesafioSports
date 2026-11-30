@@ -4,11 +4,13 @@ import co.edu.ufps.desafiosports.data.remote.api.ArbitrajeApi
 import co.edu.ufps.desafiosports.data.remote.dto.AlineacionRequestDto
 import co.edu.ufps.desafiosports.data.remote.dto.AlinearEquipoRequestDto
 import co.edu.ufps.desafiosports.data.remote.dto.ArbitroPartidoDto
+import co.edu.ufps.desafiosports.data.remote.dto.CerrarPartidoRequestDto
 import co.edu.ufps.desafiosports.data.remote.dto.EquipoEnPartidoDto
 import co.edu.ufps.desafiosports.data.remote.dto.EquipoPlanillaDto
 import co.edu.ufps.desafiosports.data.remote.dto.EventoDto
 import co.edu.ufps.desafiosports.data.remote.dto.EventoRequestDto
 import co.edu.ufps.desafiosports.data.remote.dto.PlanillaDto
+import co.edu.ufps.desafiosports.data.remote.dto.WoRequestDto
 import co.edu.ufps.desafiosports.data.remote.red.ErroresHttp
 import co.edu.ufps.desafiosports.data.remote.red.llamarApi
 import co.edu.ufps.desafiosports.domain.model.EquipoEnPartido
@@ -18,6 +20,7 @@ import co.edu.ufps.desafiosports.domain.model.EventoPartido
 import co.edu.ufps.desafiosports.domain.model.JugadorPlanilla
 import co.edu.ufps.desafiosports.domain.model.Marcador
 import co.edu.ufps.desafiosports.domain.model.PartidoArbitro
+import co.edu.ufps.desafiosports.domain.model.Penales
 import co.edu.ufps.desafiosports.domain.model.Planilla
 import co.edu.ufps.desafiosports.domain.repository.ArbitrajeRepository
 
@@ -48,11 +51,19 @@ class ArbitrajeRepositoryImpl(
     override suspend fun alinearEquipo(partidoId: String, equipoTorneoId: String): Result<Unit> =
         llamarApi(errores) { api.alinearEquipo(partidoId, AlinearEquipoRequestDto(equipoTorneoId)) }
 
-    override suspend fun cerrarPartido(partidoId: String): Result<Unit> =
-        llamarApi(errores) { api.cerrarPartido(partidoId) }
+    override suspend fun cerrarPartido(partidoId: String, penales: Penales?): Result<Unit> =
+        llamarApi(errores) { api.cerrarPartido(partidoId, CerrarPartidoRequestDto(penales?.local, penales?.visitante)) }
+
+    override suspend fun declararWo(partidoId: String, ganadorEquipoTorneoId: String): Result<Unit> =
+        llamarApi(errores) { api.declararWo(partidoId, WoRequestDto(ganadorEquipoTorneoId, MOTIVO_WO)) }
 
     override suspend fun reabrirPartido(partidoId: String): Result<Unit> =
         llamarApi(errores) { api.reabrirPartido(partidoId) }
+
+    private companion object {
+        /** El backend no guarda el motivo del W.O. todavía; se manda el de siempre. */
+        const val MOTIVO_WO = "No se presentó"
+    }
 }
 
 // ── DTO → modelo ────────────────────────────────────────────────────────────
@@ -68,8 +79,9 @@ internal fun ArbitroPartidoDto.aDominio(): PartidoArbitro = PartidoArbitro(
     fechaHora = fechaHora.aFechaHora(),
     lugar = lugar?.takeIf { it.isNotBlank() },
     estado = EstadoPartido.desde(estado),
-    marcador = marcador?.let { Marcador(it.local ?: 0, it.visitante ?: 0) },
+    marcador = marcador?.let { Marcador(it.local ?: 0, it.visitante ?: 0, it.penalesLocal, it.penalesVisitante) },
     asignado = asignado ?: false,
+    eliminatoria = eliminatoria ?: false,
 )
 
 /** Un equipo sin id es un cruce aún sin definir. */

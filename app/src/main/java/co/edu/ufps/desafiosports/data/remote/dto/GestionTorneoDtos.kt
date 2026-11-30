@@ -60,6 +60,9 @@ data class PartidoAdminDto(
     val visitanteNombre: String? = null,
     val golesLocal: Int? = null,
     val golesVisitante: Int? = null,
+    /** Backend 0031: la tanda de una eliminatoria empatada. */
+    val penalesLocal: Int? = null,
+    val penalesVisitante: Int? = null,
     val fase: String? = null,
     val jornada: Int? = null,
     val grupo: String? = null,

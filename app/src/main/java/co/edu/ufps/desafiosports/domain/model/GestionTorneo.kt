@@ -63,8 +63,13 @@ data class PartidoDeTorneo(
     val grupo: String?,
     val lugar: String?,
     val arbitros: List<ArbitroAsignado>,
+    /** La tanda de una eliminatoria empatada; null si no fue a penales (MOV-0016). */
+    val penalesLocal: Int? = null,
+    val penalesVisitante: Int? = null,
 ) {
-    val descansa: Boolean get() = estadoCodigo == "DESCANSO"
+    val descansa: Boolean get() = estado == EstadoPartido.DESCANSO || estadoCodigo == "DESCANSO"
+
+    val marcador: Marcador get() = Marcador(golesLocal, golesVisitante, penalesLocal, penalesVisitante)
 
     /** Todavía se le pueden cambiar los árbitros. */
     val admiteArbitros: Boolean get() = !estado.cerrado && !descansa

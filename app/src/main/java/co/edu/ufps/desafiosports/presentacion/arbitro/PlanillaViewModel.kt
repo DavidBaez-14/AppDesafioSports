@@ -15,10 +15,12 @@ import co.edu.ufps.desafiosports.domain.error.AppError
 import co.edu.ufps.desafiosports.domain.model.EventoPartido
 import co.edu.ufps.desafiosports.domain.model.JugadorPlanilla
 import co.edu.ufps.desafiosports.domain.model.Lado
+import co.edu.ufps.desafiosports.domain.model.Penales
 import co.edu.ufps.desafiosports.domain.model.Planilla
 import co.edu.ufps.desafiosports.domain.use_case.competicion.AlinearEquipoUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.AlinearJugadorUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.CerrarPartidoUseCase
+import co.edu.ufps.desafiosports.domain.use_case.competicion.DeclararWoUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.ObtenerPlanillaUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.QuitarDeAlineacionUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.QuitarEventoUseCase
@@ -37,6 +39,9 @@ sealed interface AvisoPlanilla {
     data class EventoRegistrado(val evento: EventoPartido) : AvisoPlanilla
     data object EventoQuitado : AvisoPlanilla
     data object PartidoCerrado : AvisoPlanilla
+
+    /** Se cerró por W.O. (MOV-0016). */
+    data object PartidoConWo : AvisoPlanilla
     data object PartidoReabierto : AvisoPlanilla
 
     /** La acción se guardó, pero la planilla no se pudo volver a pedir: lo que se ve puede estar viejo. */
@@ -64,6 +69,12 @@ data class PlanillaState(
     /** Evento que espera confirmación para quitarse. */
     val eventoPorQuitar: EventoPartido? = null,
     val confirmandoCierre: Boolean = false,
+    /** La tanda que se está anotando en el diálogo de cierre de una eliminatoria empatada (MOV-0016). */
+    val penales: Penales = Penales(0, 0),
+    /** Diálogo abierto: declarar W.O. (MOV-0016). */
+    val confirmandoWo: Boolean = false,
+    /** El equipo que se presentó y gana el W.O.; null mientras no se elige. */
+    val ganadorWo: Lado? = null,
     /** Diálogo abierto: reabrir el partido cerrado (solo quien organiza el torneo). */
     val confirmandoReabrir: Boolean = false,
     val reabriendo: Boolean = false,
@@ -78,7 +89,16 @@ data class PlanillaState(
 
     /** El partido está cerrado y quien lo ve organiza el torneo: puede reabrirlo (MOV-0012). */
     val puedeReabrir: Boolean get() = planilla?.puedeReabrir == true && !editable
+
+    /** El cierre necesita la tanda de penales (eliminatoria empatada, MOV-0016). */
+    val pidePenales: Boolean get() = planilla?.definePorPenales == true
+
+    /** Se puede confirmar el cierre: sin penales, o con una tanda que tiene ganador. */
+    val cierreListo: Boolean get() = !pidePenales || penales.local != penales.visitante
 }
+
+/** Hasta dónde llega el contador de penales del diálogo. */
+internal const val MAXIMO_PENALES = 30
 
 /**
  * Planilla del partido (MOV-0009). Cada acción va al backend y después se vuelve a pedir la
@@ -94,6 +114,7 @@ class PlanillaViewModel(
     private val alinearEquipoUseCase: AlinearEquipoUseCase,
     private val cerrarPartidoUseCase: CerrarPartidoUseCase,
     private val reabrirPartidoUseCase: ReabrirPartidoUseCase,
+    private val declararWoUseCase: DeclararWoUseCase,
 ) : ViewModel() {
 
     var state by mutableStateOf(PlanillaState())
@@ -323,21 +344,65 @@ class PlanillaViewModel(
 
     // ── Cierre ──────────────────────────────────────────────────────────────
 
+    /** Abre la confirmación. Si es una eliminatoria empatada, la tanda arranca en 0–0 (MOV-0016). */
     fun pedirCierre() {
         if (!state.editable || state.enAccion) return
-        state = state.copy(confirmandoCierre = true)
+        state = state.copy(confirmandoCierre = true, penales = Penales(0, 0))
     }
 
     fun cancelarCierre() {
         state = state.copy(confirmandoCierre = false)
     }
 
-    fun confirmarCierre() {
+    /** Suma o resta un penal convertido al equipo de [lado], entre 0 y [MAXIMO_PENALES]. */
+    fun cambiarPenal(lado: Lado, delta: Int) {
         if (!state.confirmandoCierre) return
+        val p = state.penales
+        state = state.copy(
+            penales = when (lado) {
+                Lado.LOCAL -> p.copy(local = (p.local + delta).coerceIn(0, MAXIMO_PENALES))
+                Lado.VISITANTE -> p.copy(visitante = (p.visitante + delta).coerceIn(0, MAXIMO_PENALES))
+            },
+        )
+    }
+
+    fun confirmarCierre() {
+        if (!state.confirmandoCierre || !state.cierreListo) return
+        // Solo una eliminatoria empatada lleva penales; en cualquier otro caso el backend los rechaza.
+        val penales = state.penales.takeIf { state.pidePenales }
         state = state.copy(confirmandoCierre = false)
         accion(
-            operacion = { cerrarPartidoUseCase(partidoId) },
+            operacion = { cerrarPartidoUseCase(partidoId, penales) },
             alTerminar = { AvisoPlanilla.PartidoCerrado },
+            esCierre = true,
+        )
+    }
+
+    // ── W.O. (MOV-0016) ─────────────────────────────────────────────────────
+
+    fun pedirWo() {
+        if (!state.editable || state.enAccion) return
+        state = state.copy(confirmandoWo = true, ganadorWo = null)
+    }
+
+    /** El equipo que se presentó. */
+    fun elegirGanadorWo(lado: Lado) {
+        if (!state.confirmandoWo) return
+        state = state.copy(ganadorWo = lado)
+    }
+
+    fun cancelarWo() {
+        state = state.copy(confirmandoWo = false, ganadorWo = null)
+    }
+
+    fun confirmarWo() {
+        val lado = state.ganadorWo ?: return
+        if (!state.confirmandoWo) return
+        val ganador = state.planilla?.equipo(lado)?.equipoTorneoId ?: return
+        state = state.copy(confirmandoWo = false, ganadorWo = null)
+        accion(
+            operacion = { declararWoUseCase(partidoId, ganador) },
+            alTerminar = { AvisoPlanilla.PartidoConWo },
             esCierre = true,
         )
     }
@@ -418,6 +483,7 @@ class PlanillaViewModel(
                     alinearEquipoUseCase = c.alinearEquipo,
                     cerrarPartidoUseCase = c.cerrarPartido,
                     reabrirPartidoUseCase = c.reabrirPartido,
+                    declararWoUseCase = c.declararWo,
                 )
             }
         }

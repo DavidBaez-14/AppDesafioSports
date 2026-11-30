@@ -29,6 +29,7 @@ import co.edu.ufps.desafiosports.domain.repository.ArbitrajeRepository
 import co.edu.ufps.desafiosports.domain.use_case.competicion.AlinearEquipoUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.AlinearJugadorUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.CerrarPartidoUseCase
+import co.edu.ufps.desafiosports.domain.use_case.competicion.DeclararWoUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.ObtenerPartidosDeArbitroUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.ObtenerPlanillaUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.QuitarDeAlineacionUseCase
@@ -168,6 +169,7 @@ class AppContainer(val configuracion: Configuracion) {
     val quitarDeAlineacion by lazy { QuitarDeAlineacionUseCase(arbitrajeRepository) }
     val alinearEquipo by lazy { AlinearEquipoUseCase(arbitrajeRepository) }
     val cerrarPartido by lazy { CerrarPartidoUseCase(arbitrajeRepository) }
+    val declararWo by lazy { DeclararWoUseCase(arbitrajeRepository) }
     val reabrirPartido by lazy { ReabrirPartidoUseCase(arbitrajeRepository) }
 
     // Crear torneo y sección Creador (MOV-0007 y MOV-0008)

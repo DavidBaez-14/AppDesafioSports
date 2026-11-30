@@ -233,6 +233,24 @@
     <string name="planilla_aviso_reabierto">Partido reabierto. Ciérralo cuando termines de corregir.</string>
     <string name="planilla_aviso_sin_actualizar">Se guardó, pero no pudimos actualizar la planilla. Desliza hacia abajo para verla al día.</string>
 
+    <!-- Cerrar como en un torneo real: W.O., penales y descanso (MOV-0016). -->
+    <string name="partido_penales">(%1$d–%2$d pen.)</string>
+    <string name="partido_marcador_penales">%1$d–%2$d (%3$d–%4$d pen.)</string>
+    <string name="partido_penales_equipo">%1$d en penales</string>
+    <string name="planilla_penales_lectura">, penales %1$d a %2$d</string>
+    <string name="planilla_wo">Declarar W.O.</string>
+    <string name="planilla_wo_fila_detalle">Si un equipo no se presentó, el otro gana 3–0.</string>
+    <string name="planilla_wo_titulo">¿Qué equipo se presentó?</string>
+    <string name="planilla_wo_detalle">Gana 3–0 y el partido queda cerrado. Se borran los eventos y la alineación que se hayan anotado.</string>
+    <string name="planilla_aviso_wo">Partido cerrado por W.O.</string>
+    <string name="planilla_penales_instruccion">Terminó empatado y es de eliminatoria: anota cómo quedó la tanda de penales.</string>
+    <string name="planilla_penales_gana">Gana %1$s en penales.</string>
+    <string name="planilla_penales_sin_ganador">La tanda tiene que tener un ganador.</string>
+    <string name="planilla_penal_mas">Un penal más para %1$s</string>
+    <string name="planilla_penal_menos">Un penal menos para %1$s</string>
+    <string name="planilla_penales_valor">%1$s: %2$d penales</string>
+    <string name="planilla_reabrir_detalle_wo">Vuelve a programado: se borra el 3–0 del W.O. y el partido se juega como uno nuevo.</string>
+
     <!-- Torneos: textos que comparten las secciones (MOV-0007 y MOV-0008). -->
     <string name="accion_aceptar">Aceptar</string>
     <string name="torneo_borrador">Borrador</string>

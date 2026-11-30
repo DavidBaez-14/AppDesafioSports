@@ -7,6 +7,7 @@ import co.edu.ufps.desafiosports.domain.model.Marcador
 import co.edu.ufps.desafiosports.domain.use_case.competicion.AlinearEquipoUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.AlinearJugadorUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.CerrarPartidoUseCase
+import co.edu.ufps.desafiosports.domain.use_case.competicion.DeclararWoUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.ObtenerPlanillaUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.QuitarDeAlineacionUseCase
 import co.edu.ufps.desafiosports.domain.use_case.competicion.QuitarEventoUseCase
@@ -42,6 +43,7 @@ class PlanillaViewModelTest {
         alinearEquipoUseCase = AlinearEquipoUseCase(repositorio),
         cerrarPartidoUseCase = CerrarPartidoUseCase(repositorio),
         reabrirPartidoUseCase = ReabrirPartidoUseCase(repositorio),
+        declararWoUseCase = DeclararWoUseCase(repositorio),
     )
 
     private fun acciones() = repositorio.llamadas.filter { it != "planilla" }
@@ -588,5 +590,143 @@ class PlanillaViewModelTest {
 
         assertFalse(vm.state.editable)
         assertEquals("No tienes permisos para esta acción.", (vm.state.aviso as AvisoPlanilla.Fallo).mensaje)
+    }
+
+    // ── MOV-0016: W.O. y penales ────────────────────────────────────────────
+
+    @Test
+    fun `MOV-0016 CA-3 el WO pide elegir quien se presento y envia ese equipo`() {
+        val vm = crearViewModel()
+        repositorio.alActuar = {
+            repositorio.planilla = Result.success(
+                planillaDePrueba(editable = false, estado = EstadoPartido.WO, marcador = Marcador(0, 3)),
+            )
+        }
+
+        vm.pedirWo()
+        assertTrue(vm.state.confirmandoWo)
+        vm.confirmarWo()
+        assertTrue("sin elegir equipo no se envía nada", acciones().isEmpty())
+
+        vm.elegirGanadorWo(Lado.VISITANTE)
+        vm.confirmarWo()
+
+        assertEquals(listOf("wo:eq-visita"), acciones())
+        assertFalse(vm.state.confirmandoWo)
+        assertNull(vm.state.ganadorWo)
+        assertFalse(vm.state.editable)
+        assertEquals(AvisoPlanilla.PartidoConWo, vm.state.aviso)
+    }
+
+    @Test
+    fun `MOV-0016 CA-3 cancelar el WO no envia nada y si falla el partido sigue abierto`() {
+        val vm = crearViewModel()
+        vm.pedirWo()
+        vm.elegirGanadorWo(Lado.LOCAL)
+        vm.cancelarWo()
+        assertFalse(vm.state.confirmandoWo)
+        assertTrue(acciones().isEmpty())
+
+        repositorio.resultadoAccion = Result.failure(AppError.Negocio("EQUIPO_NO_PARTICIPA", "Ese equipo no juega este partido."))
+        vm.pedirWo()
+        vm.elegirGanadorWo(Lado.LOCAL)
+        vm.confirmarWo()
+
+        assertEquals(listOf("wo:eq-local"), acciones())
+        assertTrue(vm.state.editable)
+        assertEquals("Ese equipo no juega este partido.", (vm.state.aviso as AvisoPlanilla.Fallo).mensaje)
+    }
+
+    @Test
+    fun `MOV-0016 CA-3 con la planilla de solo lectura no se declara WO`() {
+        repositorio.planilla = Result.success(planillaDePrueba(editable = false, estado = EstadoPartido.FINALIZADO))
+        val vm = crearViewModel()
+
+        vm.pedirWo()
+
+        assertFalse(vm.state.confirmandoWo)
+        assertTrue(acciones().isEmpty())
+    }
+
+    @Test
+    fun `MOV-0016 CA-4 una eliminatoria empatada no se cierra sin una tanda con ganador`() {
+        repositorio.planilla = Result.success(
+            planillaDePrueba(estado = EstadoPartido.EN_CURSO, marcador = Marcador(1, 1), eliminatoria = true),
+        )
+        val vm = crearViewModel()
+
+        vm.pedirCierre()
+        assertTrue(vm.state.pidePenales)
+        assertFalse("0–0 no tiene ganador", vm.state.cierreListo)
+        vm.confirmarCierre()
+        assertTrue(acciones().isEmpty())
+
+        repeat(4) { vm.cambiarPenal(Lado.LOCAL, 1) }
+        repeat(3) { vm.cambiarPenal(Lado.VISITANTE, 1) }
+        vm.cambiarPenal(Lado.VISITANTE, -1)
+        vm.cambiarPenal(Lado.VISITANTE, 1)
+        assertTrue(vm.state.cierreListo)
+        vm.confirmarCierre()
+
+        assertEquals(listOf("cerrar:4-3"), acciones())
+        assertEquals(AvisoPlanilla.PartidoCerrado, vm.state.aviso)
+    }
+
+    @Test
+    fun `MOV-0016 CA-4 el contador no baja de cero y vuelve a cero al abrir otra vez el cierre`() {
+        repositorio.planilla = Result.success(
+            planillaDePrueba(estado = EstadoPartido.EN_CURSO, marcador = Marcador(2, 2), eliminatoria = true),
+        )
+        val vm = crearViewModel()
+
+        vm.pedirCierre()
+        vm.cambiarPenal(Lado.LOCAL, -1)
+        assertEquals(0, vm.state.penales.local)
+        repeat(MAXIMO_PENALES + 5) { vm.cambiarPenal(Lado.VISITANTE, 1) }
+        assertEquals(MAXIMO_PENALES, vm.state.penales.visitante)
+
+        vm.cancelarCierre()
+        vm.pedirCierre()
+        assertEquals(0, vm.state.penales.local)
+        assertEquals(0, vm.state.penales.visitante)
+    }
+
+    @Test
+    fun `MOV-0016 CA-5 sin empate o fuera de eliminatoria no pide penales ni los envia`() {
+        // Eliminatoria con ganador.
+        repositorio.planilla = Result.success(
+            planillaDePrueba(estado = EstadoPartido.EN_CURSO, marcador = Marcador(2, 1), eliminatoria = true),
+        )
+        val eliminatoria = crearViewModel()
+        eliminatoria.pedirCierre()
+        assertFalse(eliminatoria.state.pidePenales)
+        eliminatoria.cambiarPenal(Lado.LOCAL, 1)
+        eliminatoria.confirmarCierre()
+
+        // Liga empatada.
+        repositorio.planilla = Result.success(planillaDePrueba(estado = EstadoPartido.EN_CURSO, marcador = Marcador(1, 1)))
+        val liga = crearViewModel()
+        liga.pedirCierre()
+        assertFalse(liga.state.pidePenales)
+        liga.confirmarCierre()
+
+        assertEquals(listOf("cerrar", "cerrar"), acciones())
+    }
+
+    @Test
+    fun `MOV-0016 CA-7 quien organiza reabre un WO`() {
+        repositorio.planilla = Result.success(
+            planillaDePrueba(editable = false, estado = EstadoPartido.WO, marcador = Marcador(3, 0)).copy(puedeReabrir = true),
+        )
+        val vm = crearViewModel()
+        assertTrue(vm.state.puedeReabrir)
+        repositorio.alActuar = { repositorio.planilla = Result.success(planillaDePrueba()) }
+
+        vm.pedirReabrir()
+        vm.confirmarReabrir()
+
+        assertEquals(listOf("reabrir"), acciones())
+        assertTrue(vm.state.editable)
+        assertEquals(EstadoPartido.PROGRAMADO, vm.state.planilla!!.partido.estado)
     }
 }

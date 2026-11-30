@@ -597,6 +597,11 @@ private fun FilaPartido(
     ).joinToString(" · ")
     val (chip, tono) = when {
         partido.descansa -> stringResource(R.string.partido_descansa) to Tono.NEUTRO
+        // MOV-0016: una eliminatoria que se definió por penales dice cómo quedó la tanda.
+        partido.estado == EstadoPartido.FINALIZADO && partido.marcador.porPenales -> stringResource(
+            R.string.partido_marcador_penales,
+            partido.golesLocal, partido.golesVisitante, partido.penalesLocal ?: 0, partido.penalesVisitante ?: 0,
+        ) to Tono.NEUTRO
         partido.estado == EstadoPartido.FINALIZADO ->
             stringResource(R.string.partido_marcador, partido.golesLocal, partido.golesVisitante) to Tono.NEUTRO
         partido.estado == EstadoPartido.WO -> stringResource(R.string.partido_wo) to Tono.NEUTRO
